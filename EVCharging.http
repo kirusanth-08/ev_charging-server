@@ -1,0 +1,6 @@
+@EVCharging_HostAddress = http://localhost:5108
+
+GET {{EVCharging_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
