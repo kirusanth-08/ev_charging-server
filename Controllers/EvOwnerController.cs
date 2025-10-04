@@ -196,82 +196,41 @@ namespace EVCharging.Controllers
         /// <returns>Updated EV Owner profile</returns>
         [HttpPut("{nic}")]
         [Authorize(Roles = "EVOwner,Backoffice")]
-        public async Task<IActionResult> UpdateEvOwner(string nic, [FromBody] RegisterEvOwnerRequest request)
+        public async Task<IActionResult> UpdateEvOwner(string nic, [FromBody] UpdateEvOwnerRequest request)
         {
-            try
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
+            var currentUserNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
+
+            if (currentUserRole == "EVOwner" && currentUserNic != nic)
+                return Forbid("You can only update your own profile");
+
+            var updatedEvOwner = await _evOwnerService.UpdateEvOwnerAsync(nic, request);
+
+            if (updatedEvOwner == null)
+                return NotFound(new { success = false, message = "EV Owner not found" });
+
+            return Ok(new
             {
-                // Validate request
-                if (!ModelState.IsValid)
+                success = true,
+                message = "EV Owner profile updated successfully",
+                data = new
                 {
-                    return BadRequest(ModelState);
+                    nic = updatedEvOwner.NIC,
+                    fullName = updatedEvOwner.FullName,
+                    email = updatedEvOwner.Email,
+                    phoneNumber = updatedEvOwner.PhoneNumber,
+                    address = updatedEvOwner.Address,
+                    vehicleNumber = updatedEvOwner.VehicleNumber,
+                    vehicleModel = updatedEvOwner.VehicleModel,
+                    isActive = updatedEvOwner.IsActive,
+                    updatedAt = updatedEvOwner.UpdatedAt
                 }
-
-                // Check authorization - EVOwner can only update their own profile
-                var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
-                var currentUserNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
-
-                if (currentUserRole == "EVOwner" && currentUserNic != nic)
-                {
-                    return Forbid("You can only update your own profile");
-                }
-
-                // Ensure NIC in URL matches NIC in request body
-                if (request.NIC != nic)
-                {
-                    return BadRequest(new
-                    {
-                        success = false,
-                        message = "NIC in URL must match NIC in request body"
-                    });
-                }
-
-                var updatedEvOwner = await _evOwnerService.UpdateEvOwnerAsync(nic, request);
-
-                if (updatedEvOwner == null)
-                {
-                    return NotFound(new
-                    {
-                        success = false,
-                        message = "EV Owner not found"
-                    });
-                }
-
-                return Ok(new
-                {
-                    success = true,
-                    message = "EV Owner profile updated successfully",
-                    data = new
-                    {
-                        nic = updatedEvOwner.NIC,
-                        fullName = updatedEvOwner.FullName,
-                        email = updatedEvOwner.Email,
-                        phoneNumber = updatedEvOwner.PhoneNumber,
-                        address = updatedEvOwner.Address,
-                        vehicleNumber = updatedEvOwner.VehicleNumber,
-                        vehicleModel = updatedEvOwner.VehicleModel,
-                        isActive = updatedEvOwner.IsActive,
-                        updatedAt = updatedEvOwner.UpdatedAt
-                    }
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Conflict(new
-                {
-                    success = false,
-                    message = ex.Message
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new
-                {
-                    success = false,
-                    message = "Internal server error during profile update",
-                    error = ex.Message
-                });
-            }
+            });
         }
+
 
         /// <summary>
         /// Deactivate EV Owner account (self-service)

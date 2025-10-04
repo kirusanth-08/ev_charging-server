@@ -186,55 +186,44 @@ namespace EVCharging.Services
         /// <param name="nic">National Identity Card number</param>
         /// <param name="updateRequest">Updated profile data</param>
         /// <returns>Updated EV Owner profile</returns>
-        public async Task<EvOwner?> UpdateEvOwnerAsync(string nic, RegisterEvOwnerRequest updateRequest)
+        public async Task<EvOwner?> UpdateEvOwnerAsync(string nic, UpdateEvOwnerRequest request)
         {
             var existingEvOwner = await GetEvOwnerByNicAsync(nic);
-            if (existingEvOwner == null)
-            {
-                return null;
-            }
+            if (existingEvOwner == null) return null;
 
-            // Check if email is being changed and if new email already exists
-            if (updateRequest.Email != existingEvOwner.Email)
+            // Check email uniqueness
+            if (request.Email != existingEvOwner.Email)
             {
                 var emailExists = await _evOwnersCollection
-                    .Find(e => e.Email == updateRequest.Email && e.NIC != nic)
+                    .Find(e => e.Email == request.Email && e.NIC != nic)
                     .FirstOrDefaultAsync();
 
                 if (emailExists != null)
-                {
                     throw new InvalidOperationException("Email already exists for another EV Owner");
-                }
             }
 
             var updateDefinition = Builders<EvOwner>.Update
-                .Set(e => e.FullName, updateRequest.FullName)
-                .Set(e => e.Email, updateRequest.Email)
-                .Set(e => e.PhoneNumber, updateRequest.PhoneNumber)
-                .Set(e => e.Address, updateRequest.Address)
-                .Set(e => e.VehicleNumber, updateRequest.VehicleNumber)
-                .Set(e => e.VehicleModel, updateRequest.VehicleModel)
+                .Set(e => e.FullName, request.FullName)
+                .Set(e => e.Email, request.Email)
+                .Set(e => e.PhoneNumber, request.PhoneNumber)
+                .Set(e => e.Address, request.Address)
+                .Set(e => e.VehicleNumber, request.VehicleNumber)
+                .Set(e => e.VehicleModel, request.VehicleModel)
                 .Set(e => e.UpdatedAt, DateTime.UtcNow);
+
+            if (request.IsActive.HasValue)
+                updateDefinition = updateDefinition.Set(e => e.IsActive, request.IsActive.Value);
 
             await _evOwnersCollection.UpdateOneAsync(
                 e => e.NIC == nic,
                 updateDefinition
             );
 
-            // Update password if provided
-            if (!string.IsNullOrEmpty(updateRequest.Password))
-            {
-                var userUpdateDefinition = Builders<User>.Update
-                    .Set(u => u.Password, _authService.HashPassword(updateRequest.Password));
-
-                await _usersCollection.UpdateOneAsync(
-                    u => u.Username == nic && u.Role == "EVOwner",
-                    userUpdateDefinition
-                );
-            }
+            // Do NOT touch password here
 
             return await GetEvOwnerByNicAsync(nic);
         }
+
 
         /// <summary>
         /// Deactivate EV Owner account (self-service)
