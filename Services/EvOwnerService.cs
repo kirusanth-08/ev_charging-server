@@ -13,7 +13,7 @@ namespace EVCharging.Services
         private readonly EmailService _emailService;
 
         public EvOwnerService(
-            IMongoDatabase database, 
+            IMongoDatabase database,
             AuthService authService,
             EmailService emailService)
         {
@@ -101,6 +101,72 @@ namespace EVCharging.Services
 
             return evOwner;
         }
+
+        /// <summary>
+        /// Add EV Owner by Backoffice - generates random password & emails it
+        /// </summary>
+        /// <param name="request">Registration details</param>
+        /// <returns>Created EV Owner</returns>
+        public async Task<EvOwner?> AddEvOwnerByBackofficeAsync(RegisterEvOwnerByBackofficeRequest request)
+        {
+            // Check NIC and email duplicates
+            var existingEvOwner = await _evOwnersCollection.Find(e => e.NIC == request.NIC).FirstOrDefaultAsync();
+            if (existingEvOwner != null)
+                throw new InvalidOperationException("EV Owner with this NIC already exists");
+
+            var existingEmail = await _evOwnersCollection.Find(e => e.Email == request.Email).FirstOrDefaultAsync();
+            if (existingEmail != null)
+                throw new InvalidOperationException("EV Owner with this email already exists");
+
+            // Generate a random password
+            var plainPassword = Guid.NewGuid().ToString("N").Substring(0, 8);
+
+            // Create EV Owner profile
+            var evOwner = new EvOwner
+            {
+                NIC = request.NIC,
+                FullName = request.FullName,
+                Email = request.Email,
+                PhoneNumber = request.PhoneNumber,
+                Address = request.Address,
+                VehicleNumber = request.VehicleNumber,
+                VehicleModel = request.VehicleModel,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            // Create corresponding User entry
+            var userEntry = new User
+            {
+                Username = request.NIC,
+                Password = _authService.HashPassword(plainPassword),
+                Role = "EVOwner",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _evOwnersCollection.InsertOneAsync(evOwner);
+            await _usersCollection.InsertOneAsync(userEntry);
+
+            // Send credentials via email
+            try
+            {
+                await _emailService.SendWelcomeEmailAsync(
+                    evOwner.Email,
+                    evOwner.FullName,
+                    evOwner.NIC,
+                    plainPassword
+                );
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Warning: Failed to send credentials email: {ex.Message}");
+            }
+
+            return evOwner;
+        }
+
 
         /// <summary>
         /// Get EV Owner by NIC

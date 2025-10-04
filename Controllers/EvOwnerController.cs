@@ -77,6 +77,54 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Add EV Owner by Backoffice (credentials emailed automatically)
+        /// </summary>
+        [HttpPost("backoffice/add")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> AddEvOwnerByBackoffice([FromBody] RegisterEvOwnerByBackofficeRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                    return BadRequest(ModelState);
+
+                var evOwner = await _evOwnerService.AddEvOwnerByBackofficeAsync(request);
+
+                return CreatedAtAction(
+                    nameof(GetEvOwner),
+                    new { nic = evOwner.NIC },
+                    new
+                    {
+                        success = true,
+                        message = "EV Owner added successfully by Backoffice. Credentials have been emailed.",
+                        data = new
+                        {
+                            nic = evOwner.NIC,
+                            fullName = evOwner.FullName,
+                            email = evOwner.Email,
+                            phoneNumber = evOwner.PhoneNumber,
+                            createdAt = evOwner.CreatedAt
+                        }
+                    }
+                );
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during Backoffice EV Owner creation",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// <summary>
         /// Get EV Owner profile by NIC
         /// Requires authentication - EVOwner can only access their own profile
         /// </summary>
