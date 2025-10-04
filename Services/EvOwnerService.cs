@@ -10,17 +10,22 @@ namespace EVCharging.Services
         private readonly IMongoCollection<EvOwner> _evOwnersCollection;
         private readonly IMongoCollection<User> _usersCollection;
         private readonly AuthService _authService;
+        private readonly EmailService _emailService;
 
-        public EvOwnerService(IMongoDatabase database, AuthService authService)
+        public EvOwnerService(
+            IMongoDatabase database, 
+            AuthService authService,
+            EmailService emailService)
         {
             _database = database;
             _evOwnersCollection = _database.GetCollection<EvOwner>("EvOwners");
             _usersCollection = _database.GetCollection<User>("Users");
             _authService = authService;
+            _emailService = emailService;
         }
 
         /// <summary>
-        /// Register new EV Owner with account creation
+        /// Register new EV Owner with account creation and email notification
         /// </summary>
         /// <param name="request">Registration details</param>
         /// <returns>Created EV Owner profile</returns>
@@ -45,6 +50,9 @@ namespace EVCharging.Services
             {
                 throw new InvalidOperationException("EV Owner with this email already exists");
             }
+
+            // Store the plain password for email (before hashing)
+            var plainPassword = request.Password;
 
             // Create EV Owner profile
             var evOwner = new EvOwner
@@ -74,6 +82,22 @@ namespace EVCharging.Services
             // Insert both documents
             await _evOwnersCollection.InsertOneAsync(evOwner);
             await _usersCollection.InsertOneAsync(userEntry);
+
+            // Send welcome email with credentials
+            try
+            {
+                await _emailService.SendWelcomeEmailAsync(
+                    evOwner.Email,
+                    evOwner.FullName,
+                    evOwner.NIC,
+                    plainPassword
+                );
+            }
+            catch (Exception ex)
+            {
+                // Log email failure but don't fail the registration
+                Console.WriteLine($"Warning: Failed to send welcome email to {evOwner.Email}: {ex.Message}");
+            }
 
             return evOwner;
         }
@@ -153,6 +177,12 @@ namespace EVCharging.Services
         /// <returns>True if successfully deactivated</returns>
         public async Task<bool> DeactivateEvOwnerAsync(string nic)
         {
+            var evOwner = await GetEvOwnerByNicAsync(nic);
+            if (evOwner == null || !evOwner.IsActive)
+            {
+                return false;
+            }
+
             var updateDefinition = Builders<EvOwner>.Update
                 .Set(e => e.IsActive, false)
                 .Set(e => e.DeactivatedAt, DateTime.UtcNow)
@@ -173,6 +203,19 @@ namespace EVCharging.Services
                     u => u.Username == nic && u.Role == "EVOwner",
                     userUpdateDefinition
                 );
+
+                // Send deactivation email
+                try
+                {
+                    await _emailService.SendDeactivationEmailAsync(
+                        evOwner.Email,
+                        evOwner.FullName
+                    );
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Warning: Failed to send deactivation email: {ex.Message}");
+                }
 
                 return true;
             }

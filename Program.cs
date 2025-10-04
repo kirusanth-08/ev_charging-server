@@ -55,6 +55,7 @@ builder.Services.AddAuthentication(x =>
 
 // Register Services
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<EvOwnerService>();
 builder.Services.AddScoped<JwtHelper>();
 
@@ -89,3 +90,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+
+
+//  "SmtpPassword": "akwyivfitvvsuwaj",
