@@ -3,8 +3,10 @@ using System.Text;
 using EVCharging.Services;
 using EVCharging.Utils;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
+using EVCharging.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,6 +73,18 @@ builder.Services.AddCors(options =>
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+// Add lightweight HTTP logging (headers, status, timings)
+builder.Services.AddHttpLogging(options =>
+{
+    options.LoggingFields =
+        HttpLoggingFields.RequestMethod |
+        HttpLoggingFields.RequestPath |
+        HttpLoggingFields.ResponseStatusCode |
+        HttpLoggingFields.Duration;
+    // Optional: include selected headers
+    options.RequestHeaders.Add("User-Agent");
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -84,6 +98,14 @@ app.UseCors("AllowAll");
 
 app.UseHttpsRedirection();
 
+// Built-in HTTP logging
+app.UseHttpLogging();
+
+// Custom structured request logging with user/role
+app.UseRequestLogging();
+
+// Ensure authentication middleware runs so User is populated
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
