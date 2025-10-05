@@ -89,6 +89,7 @@ builder.Services.AddAuthentication(x =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<EvOwnerService>();
+builder.Services.AddScoped<StationOperatorInvitationService>();
 builder.Services.AddScoped<JwtHelper>();
 
 // CORS Configuration (for web app)

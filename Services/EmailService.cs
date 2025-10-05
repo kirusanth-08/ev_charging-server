@@ -31,7 +31,7 @@ namespace EVCharging.Services
         public async Task SendWelcomeEmailAsync(string toEmail, string fullName, string nic, string password)
         {
             var subject = "Welcome to EV Charging System - Your Account Details";
-            
+
             var body = $@"
 <!DOCTYPE html>
 <html>
@@ -111,7 +111,7 @@ namespace EVCharging.Services
         {
             var subject = "Password Reset Request - EV Charging System";
             var resetLink = $"{_configuration["AppSettings:FrontendUrl"]}/reset-password?token={resetToken}";
-            
+
             var body = $@"
 <!DOCTYPE html>
 <html>
@@ -162,7 +162,7 @@ namespace EVCharging.Services
         public async Task SendDeactivationEmailAsync(string toEmail, string fullName)
         {
             var subject = "Account Deactivated - EV Charging System";
-            
+
             var body = $@"
 <!DOCTYPE html>
 <html>
@@ -207,6 +207,139 @@ namespace EVCharging.Services
                 Console.WriteLine($"Failed to send email to {toEmail}: {ex.Message}");
                 throw new InvalidOperationException($"Email delivery failed: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Send invitation email to Station Operator
+        /// </summary>
+        /// <param name="recipientEmail">Recipient email address</param>
+        /// <param name="registrationLink">Registration link with token</param>
+        /// <param name="expiryDate">Token expiry date</param>
+        /// <returns>Send success</returns>
+        public async Task SendInvitationEmailAsync(
+            string recipientEmail,
+            string registrationLink,
+            DateTime expiryDate)
+        {
+            var subject = "Invitation to Join EV Charging System as Station Operator";
+            var body = GenerateInvitationEmailBody(registrationLink, expiryDate);
+
+            await SendEmailAsync(recipientEmail, subject, body);
+        }
+
+        /// <summary>
+        /// Generate HTML email body for Station Operator invitation
+        /// </summary>
+        private string GenerateInvitationEmailBody(string registrationLink, DateTime expiryDate)
+        {
+            return $@"
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {{
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }}
+        .header {{
+            background-color: #4CAF50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 5px 5px 0 0;
+        }}
+        .content {{
+            background-color: #f9f9f9;
+            padding: 30px;
+            border: 1px solid #ddd;
+            border-top: none;
+        }}
+        .button {{
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+        }}
+        .footer {{
+            text-align: center;
+            padding: 20px;
+            font-size: 12px;
+            color: #666;
+        }}
+        .expiry-info {{
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }}
+        .info-box {{
+            background-color: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin: 15px 0;
+        }}
+    </style>
+</head>
+<body>
+    <div class='header'>
+        <h1>🚗⚡ Welcome to EV Charging Platform</h1>
+    </div>
+    
+    <div class='content'>
+        <h2>You're Invited to Join as a Station Operator!</h2>
+        
+        <p>Hello,</p>
+        
+        <p>We're excited to invite you to join our EV Charging Platform as a <strong>Station Operator</strong>. You'll be able to manage charging stations, track bookings, and monitor your operations.</p>
+        
+        <div class='info-box'>
+            <h3>📋 What You Need to Do:</h3>
+            <ol>
+                <li>Click the registration button below</li>
+                <li>Create your Operator ID (unique identifier)</li>
+                <li>Enter your full name</li>
+                <li>Provide your phone number</li>
+                <li>Set up a secure password</li>
+            </ol>
+        </div>
+        
+        <div style='text-align: center;'>
+            <a href='{registrationLink}' class='button'>Complete Registration</a>
+        </div>
+        
+        <div class='expiry-info'>
+            <strong>⏰ Important:</strong> This invitation link will expire on <strong>{expiryDate:MMMM dd, yyyy 'at' HH:mm} UTC</strong>. 
+            Please complete your registration before this date.
+        </div>
+        
+        <div class='info-box'>
+            <h3>🔒 Security Note:</h3>
+            <p>This is a secure, one-time registration link. If you didn't expect this invitation or believe it was sent in error, please ignore this email or contact our support team.</p>
+        </div>
+        
+        <p>If the button doesn't work, copy and paste this link into your browser:</p>
+        <p style='word-break: break-all; color: #2196F3;'>{registrationLink}</p>
+        
+        <p>We're looking forward to having you on board!</p>
+        
+        <p>Best regards,<br>
+        <strong>EV Charging Platform Team</strong></p>
+    </div>
+    
+    <div class='footer'>
+        <p>© 2025 EV Charging Platform. All rights reserved.</p>
+        <p>This is an automated email. Please do not reply to this message.</p>
+    </div>
+</body>
+</html>";
         }
     }
 }
