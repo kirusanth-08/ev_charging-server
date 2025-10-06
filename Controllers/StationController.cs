@@ -214,6 +214,54 @@ namespace EVCharging.Controllers
             }
         }
 
+        [HttpPut("backoffice/{stationId}")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> UpdateStationByBackoffice(string stationId, [FromBody] UpdateStationRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(ModelState);
+                }
+
+                // Check if station exists
+                var existingStation = await _stationService.GetStationByIdAsync(stationId);
+                if (existingStation == null)
+                {
+                    return NotFound(new { success = false, message = "Charging station not found" });
+                }
+
+                // Prepare updated station data (keep OperatorId from existing station if not passed explicitly)
+                var updatedStationData = new ChargingStation
+                {
+                    Name = request.Name,
+                    Location = request.Location,
+                    Type = request.Type,
+                    Slots = request.Slots,
+                    OperatorId = request.OperatorId ?? existingStation.OperatorId  // Backoffice may change operator if allowed
+                };
+
+                var updatedStation = await _stationService.UpdateStationAsync(stationId, updatedStationData);
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Charging station updated successfully by backoffice",
+                    data = MapToStationResponse(updatedStation!)
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during backoffice station update",
+                    error = ex.Message
+                });
+            }
+        }
+
         /// <summary>
         /// Deactivate charging station (StationOperator only)
         /// </summary>
@@ -622,7 +670,7 @@ namespace EVCharging.Controllers
 
         #region Private Helper Methods
 
-        
+
 
         /// <summary>
         /// Map ChargingStation entity to StationResponse DTO
