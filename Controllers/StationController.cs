@@ -702,6 +702,46 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Get all stations for dropdown (ID and Name only)
+        /// </summary>
+        [HttpGet("dropdown")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> GetStationsForDropdown()
+        {
+            try
+            {
+                var stations = await _stationService.GetAllStationsAsync();
+
+                var response = stations
+                    .Where(s => s.IsActive) // Only get active stations
+                    .OrderBy(s => s.Name)   // Sort by name
+                    .Select(s => new StationDropdownResponse
+                    {
+                        StationId = s.StationId,
+                        Name = s.Name
+                    })
+                    .ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Stations retrieved successfully for dropdown",
+                    count = response.Count,
+                    data = response
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error while retrieving stations for dropdown",
+                    error = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
         /// Calculate utilization rate for a station
         /// </summary>
         /// <param name="completedBookings">Completed bookings</param>
@@ -720,5 +760,7 @@ namespace EVCharging.Controllers
 
         #endregion
     }
+
+
 
 }
