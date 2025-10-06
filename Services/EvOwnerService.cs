@@ -279,6 +279,25 @@ namespace EVCharging.Services
         }
 
         /// <summary>
+        /// Get all EV Owners with only NIC and FullName
+        /// For dropdown usage
+        /// </summary>
+
+        public async Task<List<EvOwnerDropdownDto>> GetEvOwnersForDropdownAsync()
+        {
+            return await _evOwnersCollection
+                .Find(_ => true)
+                .Project(e => new EvOwnerDropdownDto
+                {
+                    NIC = e.NIC,
+                    FullName = e.FullName
+                })
+                .ToListAsync();
+        }
+
+
+
+        /// <summary>
         /// Reactivate EV Owner account (admin only)
         /// </summary>
         /// <param name="nic">National Identity Card number</param>

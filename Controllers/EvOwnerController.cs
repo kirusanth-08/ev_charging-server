@@ -322,6 +322,38 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+/// Get all EV Owners (only NIC and FullName) for dropdown
+/// Backoffice only
+/// </summary>
+[HttpGet("dropdown")]
+[Authorize(Roles = "Backoffice")]
+public async Task<IActionResult> GetEvOwnersForDropdown()
+{
+    try
+    {
+        var evOwners = await _evOwnerService.GetEvOwnersForDropdownAsync();
+
+        return Ok(new
+        {
+            success = true,
+            message = "EV Owners (NIC & FullName) retrieved successfully",
+            count = evOwners.Count,
+            data = evOwners
+        });
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new
+        {
+            success = false,
+            message = "Internal server error while retrieving EV Owners for dropdown",
+            error = ex.Message
+        });
+    }
+}
+
+
+        /// <summary>
         /// Get all EV Owners (admin only)
         /// Returns list of all EV Owners for backoffice management
         /// </summary>
