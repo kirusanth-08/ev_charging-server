@@ -22,12 +22,12 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
-        /// Create new charging station (StationOperator only)
+        /// Create new charging station (Backoffice only)
         /// </summary>
         /// <param name="request">Station details</param>
         /// <returns>Created station</returns>
         [HttpPost]
-        [Authorize(Roles = "StationOperator")]
+        [Authorize(Roles = "Backoffice")]
         public async Task<IActionResult> CreateStation([FromBody] CreateStationRequest request)
         {
             try
@@ -37,11 +37,11 @@ namespace EVCharging.Controllers
                     return BadRequest(ModelState);
                 }
 
-                var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
-                if (string.IsNullOrEmpty(operatorId))
-                {
-                    return BadRequest("Operator ID not found in token");
-                }
+                // var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
+                // if (string.IsNullOrEmpty(operatorId))
+                // {
+                //     return BadRequest("Operator ID not found in token");
+                // }
 
                 var station = new ChargingStation
                 {
@@ -50,7 +50,7 @@ namespace EVCharging.Controllers
                     Location = request.Location,
                     Type = request.Type,
                     Slots = request.Slots,
-                    OperatorId = operatorId,
+                    OperatorId = request.OperatorId,
                     IsActive = true
                 };
 
@@ -511,6 +511,43 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Get all station operators (for dropdown)
+        /// </summary>
+        [HttpGet("operators")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> GetAllOperators()
+        {
+            try
+            {
+                var operators = await _stationService.GetAllOperatorsAsync();
+
+                var response = operators.Select(op => new OperatorDropdownResponse
+                {
+                    OperatorId = op.OperatorId,
+                    Name = op.Name
+                }).ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Station operators retrieved successfully",
+                    count = response.Count,
+                    data = response
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error while retrieving operators",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// <summary>
         /// Get station statistics (StationOperator only)
         /// </summary>
         /// <param name="stationId">Station ID</param>
@@ -584,6 +621,8 @@ namespace EVCharging.Controllers
         }
 
         #region Private Helper Methods
+
+        
 
         /// <summary>
         /// Map ChargingStation entity to StationResponse DTO
