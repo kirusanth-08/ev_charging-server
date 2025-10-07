@@ -57,6 +57,9 @@ builder.Services.AddAuthentication(x =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<EvOwnerService>();
 builder.Services.AddScoped<JwtHelper>();
+builder.Services.AddScoped<StationService>();
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<QrCodeHelper>();
 
 // CORS Configuration (for web app)
 builder.Services.AddCors(options =>
