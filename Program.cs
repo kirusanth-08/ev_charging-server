@@ -24,13 +24,13 @@ builder.Services.AddSingleton<IMongoClient>(serviceProvider =>
 
 builder.Services.AddScoped(serviceProvider =>
 {
-    var client = serviceProvider.GetService<IMongoClient>();
-    var databaseName = builder.Configuration.GetValue<string>("MongoDbSettings:DatabaseName");
+    var client = serviceProvider.GetRequiredService<IMongoClient>();
+    var databaseName = builder.Configuration.GetValue<string>("MongoDbSettings:DatabaseName") ?? "EVChargingDB";
     return client.GetDatabase(databaseName);
 });
 
 // JWT Authentication Configuration
-var jwtKey = builder.Configuration.GetValue<string>("JwtSettings:SecretKey");
+var jwtKey = builder.Configuration.GetValue<string>("JwtSettings:SecretKey") ?? throw new InvalidOperationException("JWT Secret Key is not configured");
 var key = Encoding.ASCII.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(x =>
