@@ -23,11 +23,75 @@ namespace EVCharging.Services
         /// <summary>
         /// Create new booking with 7-day rule validation
         /// </summary>
-        /// <param name="evOwnerNic">EV Owner NIC</param>
-        /// <param name="request">Booking details</param>
-        /// <returns>Created booking</returns>
-        public async Task<Booking?> CreateBookingAsync(string evOwnerNic, CreateBookingRequest request)
+        public async Task<Booking> CreateBookingAsync(string evOwnerNic, CreateBookingRequest request)
         {
+            // Validate 7-day rule
+            var daysDifference = (request.ReservationDateTime.Date - DateTime.UtcNow.Date).TotalDays;
+            if (daysDifference < 0 || daysDifference > 7)
+            {
+                throw new InvalidOperationException("Reservation date must be within 7 days from today");
+            }
+
+            // Validate reservation is not in the past
+            if (request.ReservationDateTime <= DateTime.UtcNow.AddHours(1))
+            {
+                throw new InvalidOperationException("Reservation time must be at least 1 hour in the future");
+            }
+
+            // Check if station exists and is active
+            var station = await _stationsCollection
+                .Find(s => s.StationId == request.StationId && s.IsActive)
+                .FirstOrDefaultAsync();
+
+            if (station == null)
+            {
+                throw new InvalidOperationException("Charging station not found or inactive");
+            }
+
+            // Check if slot exists and is available
+            var slot = station.Slots.FirstOrDefault(s => s.SlotNumber == request.SlotNumber);
+            if (slot == null || !slot.IsAvailable)
+            {
+                throw new InvalidOperationException("Charging slot not found or unavailable");
+            }
+
+            // Check for conflicting bookings using shared helper method
+            await ValidateNoConflictingBookings(request.StationId, request.SlotNumber,
+                request.ReservationDateTime, request.Duration);
+
+            // Generate unique booking ID
+            var bookingId = GenerateBookingId();
+
+            // Create booking
+            var booking = new Booking
+            {
+                BookingId = bookingId,
+                EvOwnerNic = evOwnerNic,
+                StationId = request.StationId,
+                SlotNumber = request.SlotNumber,
+                ReservationDateTime = request.ReservationDateTime,
+                Duration = request.Duration,
+                Status = "Pending",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            await _bookingsCollection.InsertOneAsync(booking);
+            return booking;
+        }
+
+
+        // <summary>
+        /// Create new booking by backoffice (on behalf of any EV Owner)
+        /// </summary>
+        public async Task<Booking> CreateBookingByBackofficeAsync(BackofficeCreateBookingRequest request)
+        {
+            // Validate EV Owner NIC is provided
+            if (string.IsNullOrWhiteSpace(request.EvOwnerNic))
+            {
+                throw new InvalidOperationException("EV Owner NIC is required");
+            }
+
             // Validate 7-day rule: reservation must be within 7 days from today
             var daysDifference = (request.ReservationDateTime.Date - DateTime.UtcNow.Date).TotalDays;
             if (daysDifference < 0 || daysDifference > 7)
@@ -58,23 +122,9 @@ namespace EVCharging.Services
                 throw new InvalidOperationException("Charging slot not found or unavailable");
             }
 
-            // Check for conflicting bookings in the requested time slot
-            var endTime = request.ReservationDateTime.AddHours(request.Duration);
-            var conflictingBooking = await _bookingsCollection
-                .Find(b => b.StationId == request.StationId &&
-                          b.SlotNumber == request.SlotNumber &&
-                          b.Status != "Cancelled" &&
-                          b.Status != "Completed" &&
-                          ((b.ReservationDateTime <= request.ReservationDateTime &&
-                            b.ReservationDateTime.AddHours(b.Duration) > request.ReservationDateTime) ||
-                           (b.ReservationDateTime < endTime &&
-                            b.ReservationDateTime >= request.ReservationDateTime)))
-                .FirstOrDefaultAsync();
-
-            if (conflictingBooking != null)
-            {
-                throw new InvalidOperationException("Time slot is already booked");
-            }
+            // Check for conflicting bookings
+            await ValidateNoConflictingBookings(request.StationId, request.SlotNumber,
+                request.ReservationDateTime, request.Duration);
 
             // Generate unique booking ID
             var bookingId = GenerateBookingId();
@@ -83,7 +133,7 @@ namespace EVCharging.Services
             var booking = new Booking
             {
                 BookingId = bookingId,
-                EvOwnerNic = evOwnerNic,
+                EvOwnerNic = request.EvOwnerNic,
                 StationId = request.StationId,
                 SlotNumber = request.SlotNumber,
                 ReservationDateTime = request.ReservationDateTime,
@@ -96,6 +146,9 @@ namespace EVCharging.Services
             await _bookingsCollection.InsertOneAsync(booking);
             return booking;
         }
+
+
+
 
         /// <summary>
         /// Update booking with 12-hour rule validation
@@ -209,6 +262,121 @@ namespace EVCharging.Services
             var updateDefinition = Builders<Booking>.Update
                 .Set(b => b.Status, "Cancelled")
                 .Set(b => b.CancelReason, cancelReason ?? "Cancelled by user")
+                .Set(b => b.CancelledAt, DateTime.UtcNow)
+                .Set(b => b.UpdatedAt, DateTime.UtcNow);
+
+            var result = await _bookingsCollection.UpdateOneAsync(
+                b => b.BookingId == bookingId,
+                updateDefinition
+            );
+
+            return result.ModifiedCount > 0;
+        }
+
+        /// <summary>
+        /// Update booking by backoffice (bypasses ownership check, enforces 12-hour rule)
+        /// </summary>
+        public async Task<Booking?> UpdateBookingByBackofficeAsync(string bookingId, UpdateBookingRequest request)
+        {
+            var booking = await _bookingsCollection
+                .Find(b => b.BookingId == bookingId)
+                .FirstOrDefaultAsync();
+
+            if (booking == null)
+            {
+                return null;
+            }
+
+            // Validate 12-hour rule: can only modify at least 12 hours before reservation
+            var hoursUntilReservation = (booking.ReservationDateTime - DateTime.UtcNow).TotalHours;
+            if (hoursUntilReservation < 12)
+            {
+                throw new InvalidOperationException("Cannot modify booking less than 12 hours before reservation time");
+            }
+
+            // Check if booking can be modified
+            if (booking.Status != "Pending" && booking.Status != "Approved")
+            {
+                throw new InvalidOperationException($"Cannot modify booking with status: {booking.Status}");
+            }
+
+            // Prepare update definition
+            var updateBuilder = Builders<Booking>.Update.Set(b => b.UpdatedAt, DateTime.UtcNow);
+
+            // Update reservation time if provided
+            if (request.ReservationDateTime.HasValue)
+            {
+                // Validate new reservation time (7-day rule and future time)
+                var daysDifference = (request.ReservationDateTime.Value.Date - DateTime.UtcNow.Date).TotalDays;
+                if (daysDifference < 0 || daysDifference > 7)
+                {
+                    throw new InvalidOperationException("New reservation date must be within 7 days from today");
+                }
+
+                if (request.ReservationDateTime.Value <= DateTime.UtcNow.AddHours(1))
+                {
+                    throw new InvalidOperationException("New reservation time must be at least 1 hour in the future");
+                }
+
+                updateBuilder = updateBuilder.Set(b => b.ReservationDateTime, request.ReservationDateTime.Value);
+            }
+
+            // Update duration if provided
+            if (request.Duration.HasValue)
+            {
+                updateBuilder = updateBuilder.Set(b => b.Duration, request.Duration.Value);
+            }
+
+            // Reset approval status if booking was previously approved
+            if (booking.Status == "Approved")
+            {
+                updateBuilder = updateBuilder
+                    .Set(b => b.Status, "Pending")
+                    .Set(b => b.QrCode, (string?)null)
+                    .Set(b => b.ApprovedBy, (string?)null)
+                    .Set(b => b.ApprovedAt, (DateTime?)null);
+            }
+
+            await _bookingsCollection.UpdateOneAsync(
+                b => b.BookingId == bookingId,
+                updateBuilder
+            );
+
+            return await _bookingsCollection
+                .Find(b => b.BookingId == bookingId)
+                .FirstOrDefaultAsync();
+        }
+
+        /// <summary>
+        /// Cancel booking by backoffice (bypasses ownership check, enforces 12-hour rule)
+        /// </summary>
+        public async Task<bool> CancelBookingByBackofficeAsync(string bookingId, string? cancelReason = null)
+        {
+            var booking = await _bookingsCollection
+                .Find(b => b.BookingId == bookingId)
+                .FirstOrDefaultAsync();
+
+            if (booking == null)
+            {
+                return false;
+            }
+
+            // Validate 12-hour rule: can only cancel at least 12 hours before reservation
+            var hoursUntilReservation = (booking.ReservationDateTime - DateTime.UtcNow).TotalHours;
+            if (hoursUntilReservation < 12)
+            {
+                throw new InvalidOperationException("Cannot cancel booking less than 12 hours before reservation time");
+            }
+
+            // Check if booking can be cancelled
+            if (booking.Status == "Cancelled" || booking.Status == "Completed")
+            {
+                throw new InvalidOperationException($"Cannot cancel booking with status: {booking.Status}");
+            }
+
+            var updateDefinition = Builders<Booking>.Update
+                .Set(b => b.Status, "Cancelled")
+                .Set(b => b.CancelReason, cancelReason ?? "Cancelled by backoffice")
                 .Set(b => b.CancelledAt, DateTime.UtcNow)
                 .Set(b => b.UpdatedAt, DateTime.UtcNow);
 
@@ -430,6 +598,44 @@ namespace EVCharging.Services
             var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
             var random = new Random().Next(1000, 9999);
             return $"BK{timestamp}{random}";
+        }
+
+
+        /// <summary>
+        /// Validate no conflicting bookings exist for the given time slot
+        /// </summary>
+        private async Task ValidateNoConflictingBookings(string stationId, int slotNumber,
+            DateTime reservationDateTime, int duration)
+        {
+            var endTime = reservationDateTime.AddHours(duration);
+            var conflictingBooking = await _bookingsCollection
+                .Find(b => b.StationId == stationId &&
+                          b.SlotNumber == slotNumber &&
+                          b.Status != "Cancelled" &&
+                          b.Status != "Completed" &&
+                          ((b.ReservationDateTime <= reservationDateTime &&
+                            b.ReservationDateTime.AddHours(b.Duration) > reservationDateTime) ||
+                           (b.ReservationDateTime < endTime &&
+                            b.ReservationDateTime >= reservationDateTime)))
+                .FirstOrDefaultAsync();
+
+            if (conflictingBooking != null)
+            {
+                throw new InvalidOperationException("Time slot is already booked");
+            }
+        }
+
+        /// <summary>
+        /// Get filtered bookings based on provided filter definition
+        /// </summary>
+        /// <param name="filter">MongoDB filter definition</param>
+        /// <returns>List of filtered bookings</returns>
+        public async Task<List<Booking>> GetFilteredBookingsAsync(FilterDefinition<Booking> filter)
+        {
+            return await _bookingsCollection
+                .Find(filter)
+                .SortByDescending(b => b.CreatedAt)
+                .ToListAsync();
         }
     }
 }

@@ -5,6 +5,7 @@ namespace EVCharging.Services
 {
     public class StationService
     {
+        private readonly IMongoCollection<StationOperator> _operatorsCollection;
         private readonly IMongoDatabase _database;
         private readonly IMongoCollection<ChargingStation> _stationsCollection;
         private readonly IMongoCollection<Booking> _bookingsCollection;
@@ -14,6 +15,7 @@ namespace EVCharging.Services
             _database = database;
             _stationsCollection = _database.GetCollection<ChargingStation>("ChargingStations");
             _bookingsCollection = _database.GetCollection<Booking>("Bookings");
+            _operatorsCollection = database.GetCollection<StationOperator>("StationOperators");
         }
 
         /// <summary>
@@ -53,7 +55,7 @@ namespace EVCharging.Services
         public async Task<List<ChargingStation>> GetAllStationsAsync()
         {
             return await _stationsCollection
-                .Find(s => s.IsActive)
+                .Find(s => true)
                 .SortBy(s => s.Name)
                 .ToListAsync();
         }
@@ -213,6 +215,14 @@ namespace EVCharging.Services
             return R * c;
         }
 
+        public async Task<List<StationOperator>> GetAllOperatorsAsync()
+        {
+            return await _operatorsCollection
+                .Find(op => op.IsActive)
+                .SortBy(op => op.Name)
+                .ToListAsync();
+        }
+
         /// <summary>
         /// Convert degrees to radians
         /// </summary>
@@ -243,4 +253,6 @@ namespace EVCharging.Services
         public ChargingStation Station { get; set; } = new ChargingStation();
         public double DistanceKm { get; set; }
     }
+
+    
 }

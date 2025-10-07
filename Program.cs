@@ -90,6 +90,9 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<EvOwnerService>();
 builder.Services.AddScoped<StationOperatorInvitationService>();
+builder.Services.AddScoped<StationService>();
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<QrCodeHelper>();
 builder.Services.AddScoped<JwtHelper>();
 
 // CORS Configuration (for web app)
