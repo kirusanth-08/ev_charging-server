@@ -262,33 +262,29 @@ namespace EVCharging.Controllers
             }
         }
 
+      
         /// <summary>
-        /// Deactivate charging station (StationOperator only)
+        /// Deactivate charging station (Backoffice only)
         /// </summary>
         /// <param name="stationId">Station ID</param>
         /// <returns>Deactivation confirmation</returns>
-        [HttpDelete("{stationId}")]
-        [Authorize(Roles = "StationOperator")]
+        [HttpPut("{stationId}/deactivate")]
+        [Authorize(Roles = "Backoffice")]
         public async Task<IActionResult> DeactivateStation(string stationId)
         {
             try
             {
-                var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
-                if (string.IsNullOrEmpty(operatorId))
-                {
-                    return BadRequest("Operator ID not found in token");
-                }
-
-                // Check if station exists and belongs to operator
+                // Check if station exists
                 var station = await _stationService.GetStationByIdAsync(stationId);
                 if (station == null)
                 {
                     return NotFound(new { success = false, message = "Charging station not found" });
                 }
 
-                if (station.OperatorId != operatorId)
+                // Check if station is already inactive
+                if (!station.IsActive)
                 {
-                    return Forbid("You can only deactivate your own stations");
+                    return BadRequest(new { success = false, message = "Station is already deactivated" });
                 }
 
                 var result = await _stationService.DeactivateStationAsync(stationId);
@@ -318,7 +314,6 @@ namespace EVCharging.Controllers
                 });
             }
         }
-
         /// <summary>
         /// Find nearby charging stations
         /// </summary>

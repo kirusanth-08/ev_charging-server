@@ -55,7 +55,7 @@ namespace EVCharging.Services
         public async Task<List<ChargingStation>> GetAllStationsAsync()
         {
             return await _stationsCollection
-                .Find(s => s.IsActive)
+                .Find(s => true)
                 .SortBy(s => s.Name)
                 .ToListAsync();
         }
