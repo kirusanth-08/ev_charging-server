@@ -1,3 +1,8 @@
+// Controllers/StationOperatorInvitationController.cs
+// API controller for Station Operator invitations
+// Supports sending invitations, verifying tokens, completing registration
+// Includes endpoints for Backoffice to manage invitations
+
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;

@@ -1,3 +1,7 @@
+// DTO/InvitationDTOs.cs
+// Data Transfer Objects for Station Operator invitations
+// Includes requests for sending invitations, completing registration, and resending invitations
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

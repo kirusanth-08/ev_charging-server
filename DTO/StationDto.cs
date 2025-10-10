@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// DTO/StationDto.cs
+// Data Transfer Objects for managing charging stations
+// Includes requests and responses for station creation, updates, availability, and statistics
+
+using System.ComponentModel.DataAnnotations;
 using EVCharging.Models;
 
 namespace EVCharging.DTO

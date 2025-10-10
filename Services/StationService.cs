@@ -1,4 +1,8 @@
-﻿using EVCharging.Models;
+﻿// Services/StationService.cs
+// Service for managing charging stations and operators
+// Handles station creation, updates, deactivation, and nearby station searches
+
+using EVCharging.Models;
 using MongoDB.Driver;
 
 namespace EVCharging.Services

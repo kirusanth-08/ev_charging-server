@@ -1,4 +1,10 @@
-﻿using System.Security.Claims;
+﻿// Controllers/EvOwnerController.cs
+// API controller for EV Owner management endpoints
+// Supports registration, profile management, deactivation/reactivation
+// Sends email notifications for account creation and deactivation
+// Uses JWT authentication and role-based authorization
+
+using System.Security.Claims;
 using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Services;

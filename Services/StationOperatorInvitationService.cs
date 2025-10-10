@@ -1,3 +1,9 @@
+// Services/StationOperatorInvitationService.cs
+// Service for managing Station Operator invitations and registrations
+// Handles invitation creation, validation, usage tracking, and cancellation
+// Creates Station Operator and User records upon successful registration
+// Uses MongoDB for data storage with appropriate indexing
+
 using System;
 using System.Collections.Generic;
 using EVCharging.Models;

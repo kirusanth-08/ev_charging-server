@@ -1,4 +1,10 @@
-﻿using EVCharging.DTO;
+﻿// Controllers/AuthController.cs
+// API controller for authentication endpoints
+// Supports login for all user roles (StationOperator, Backoffice, EvOwner)
+// Returns JWT tokens upon successful authentication
+// Includes a test endpoint to verify API is running
+
+using EVCharging.DTO;
 using EVCharging.Services;
 using Microsoft.AspNetCore.Mvc;
 

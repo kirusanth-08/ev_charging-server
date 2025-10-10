@@ -1,3 +1,5 @@
+// Models/OperatorInvitation.cs
+// Operator invitation model for tracking invitation tokens
 
 using System.ComponentModel.DataAnnotations;
 using MongoDB.Bson;

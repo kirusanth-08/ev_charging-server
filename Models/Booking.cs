@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// Models/Booking.cs
+// Model representing a booking/reservation for a charging station
+// Includes details like EV Owner NIC, station ID, slot number, reservation time, status,
+
+using System.ComponentModel.DataAnnotations;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 

@@ -1,3 +1,10 @@
+// Services/EmailService.cs
+// Service for sending various emails (welcome, password reset, deactivation, invitations)
+// Uses SMTP settings from configuration
+// HTML email templates with inline CSS for better compatibility
+// Error handling to log email sending failures
+// Invitation emails for Station Operators with registration links and expiry info
+
 using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Configuration;
