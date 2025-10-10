@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// DTO/BookingDto.cs
+// Data Transfer Objects for booking management
+// Includes requests and responses for creating, updating, and viewing bookings
+
+using System.ComponentModel.DataAnnotations;
 
 namespace EVCharging.DTO
 {

@@ -1,4 +1,8 @@
-﻿using EVCharging.Models;
+﻿// DTO/DashboardStats.cs
+// Data Transfer Object for dashboard statistics
+// Includes counts of reservations and lists of upcoming bookings and nearby stations
+
+using EVCharging.Models;
 
 namespace EVCharging.DTO
 {

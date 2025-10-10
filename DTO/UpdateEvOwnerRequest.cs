@@ -1,3 +1,7 @@
+// DTO/UpdateEvOwnerRequest.cs
+// Data Transfer Objects for updating EV Owner details
+// Includes request for updating EV Owner info and a dropdown DTO
+
 using System;
 using System.ComponentModel.DataAnnotations;
 

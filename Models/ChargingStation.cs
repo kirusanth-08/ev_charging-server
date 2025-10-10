@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// Models/ChargingStation.cs
+// Model representing a charging station
+// Includes details like location, type, slots, operator, and status
+
+using System.ComponentModel.DataAnnotations;
 using System.Reflection.PortableExecutable;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;

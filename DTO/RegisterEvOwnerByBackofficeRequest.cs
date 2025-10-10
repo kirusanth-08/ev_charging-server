@@ -1,3 +1,7 @@
+// DTO/RegisterEvOwnerByBackofficeRequest.cs
+// Data Transfer Object for Backoffice to register EV Owners
+// Excludes password field as Backoffice does not set passwords
+
 using System;
 using System.ComponentModel.DataAnnotations;
 

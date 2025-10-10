@@ -1,4 +1,9 @@
-﻿using EVCharging.DTO;
+﻿// Services/AuthService.cs
+// Service for handling authentication and JWT token generation
+// Supports both regular users and EV owners
+// Passwords are hashed using BCrypt
+
+using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Utils;
 using MongoDB.Driver;

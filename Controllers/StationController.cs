@@ -1,4 +1,9 @@
-﻿using System.Security.Claims;
+﻿// Controllers/StationController.cs
+// API controller for managing charging stations
+// Supports creation, updates, deactivation, and nearby searches
+// Includes station availability and statistics endpoints
+
+using System.Security.Claims;
 using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Services;

@@ -1,4 +1,10 @@
-﻿using EVCharging.DTO;
+﻿// Services/BookingService.cs
+// Service for handling bookings with 7-day and 12-hour rules
+// Includes booking creation, updates, cancellations, approvals, and completions
+// QR code generation and validation for booking confirmations
+
+
+using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Utils;
 using MongoDB.Driver;

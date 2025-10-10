@@ -1,4 +1,9 @@
-﻿using EVCharging.DTO;
+﻿// Services/EvOwnerService.cs
+// Service for managing EV Owner profiles and accounts
+// Handles registration, profile updates, deactivation/reactivation
+// Sends email notifications for account creation and deactivation
+
+using EVCharging.DTO;
 using EVCharging.Models;
 using MongoDB.Driver;
 
