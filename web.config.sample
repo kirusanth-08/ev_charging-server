@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <location path="." inheritInChildApplications="false">
+    <system.webServer>
+      <handlers>
+        <add name="aspNetCore" path="*" verb="*" modules="AspNetCoreModuleV2" resourceType="Unspecified" />
+      </handlers>
+      
+      <!-- ASP.NET Core Module Configuration -->
+      <aspNetCore processPath="dotnet" 
+                  arguments=".\EVCharging.dll" 
+                  stdoutLogEnabled="true" 
+                  stdoutLogFile=".\logs\stdout" 
+                  hostingModel="inprocess">
+        
+        <!-- Environment Variables for IIS -->
+        <environmentVariables>
+          <!-- Using Development environment for IIS deployment -->
+          <environmentVariable name="ASPNETCORE_ENVIRONMENT" value="Development" />
+        </environmentVariables>
+        
+      </aspNetCore>
+      
+      <!-- Security Headers (Production Best Practices) -->
+      <httpProtocol>
+        <customHeaders>
+          <remove name="X-Powered-By" />
+          <add name="X-Content-Type-Options" value="nosniff" />
+          <add name="X-Frame-Options" value="SAMEORIGIN" />
+          <add name="X-XSS-Protection" value="1; mode=block" />
+        </customHeaders>
+      </httpProtocol>
+      
+    </system.webServer>
+  </location>
+</configuration>
+<!--
+  Current Configuration: Development environment for IIS
+  
+  Environment Options:
+  - Development: Full features, Swagger enabled, detailed logging
+  - Staging: Testing with Swagger, separate database
+  - Production: Secure, Swagger disabled, minimal logging
+  
+  Make sure to:
+  1. Create logs folder in your deployment directory
+  2. Set appropriate permissions for IIS AppPool identity
+  3. Restart IIS application pool after changes
+-->

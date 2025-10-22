@@ -79,10 +79,22 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    //app.MapOpenApi();
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseDeveloperExceptionPage();
 }
+
+// Swagger configuration - controlled by appsettings
+var swaggerEnabled = builder.Configuration.GetValue<bool>("SwaggerSettings:Enabled", true);
+if (swaggerEnabled || app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "EV Charging API v1");
+        c.RoutePrefix = "swagger";
+        c.DocumentTitle = "EV Charging API Documentation";
+    });
+}
+
 app.UseCors("AllowAll");
 
 app.UseHttpsRedirection();
