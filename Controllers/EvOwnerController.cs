@@ -1,4 +1,10 @@
-﻿using System.Security.Claims;
+﻿// Controllers/EvOwnerController.cs
+// API controller for EV Owner management endpoints
+// Supports registration, profile management, deactivation/reactivation
+// Sends email notifications for account creation and deactivation
+// Uses JWT authentication and role-based authorization
+
+using System.Security.Claims;
 using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Services;
@@ -77,6 +83,54 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Add EV Owner by Backoffice (credentials emailed automatically)
+        /// </summary>
+        [HttpPost("backoffice/add")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> AddEvOwnerByBackoffice([FromBody] RegisterEvOwnerByBackofficeRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                    return BadRequest(ModelState);
+
+                var evOwner = await _evOwnerService.AddEvOwnerByBackofficeAsync(request);
+
+                return CreatedAtAction(
+                    nameof(GetEvOwner),
+                    new { nic = evOwner.NIC },
+                    new
+                    {
+                        success = true,
+                        message = "EV Owner added successfully by Backoffice. Credentials have been emailed.",
+                        data = new
+                        {
+                            nic = evOwner.NIC,
+                            fullName = evOwner.FullName,
+                            email = evOwner.Email,
+                            phoneNumber = evOwner.PhoneNumber,
+                            createdAt = evOwner.CreatedAt
+                        }
+                    }
+                );
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during Backoffice EV Owner creation",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// <summary>
         /// Get EV Owner profile by NIC
         /// Requires authentication - EVOwner can only access their own profile
         /// </summary>
@@ -148,82 +202,41 @@ namespace EVCharging.Controllers
         /// <returns>Updated EV Owner profile</returns>
         [HttpPut("{nic}")]
         [Authorize(Roles = "EVOwner,Backoffice")]
-        public async Task<IActionResult> UpdateEvOwner(string nic, [FromBody] RegisterEvOwnerRequest request)
+        public async Task<IActionResult> UpdateEvOwner(string nic, [FromBody] UpdateEvOwnerRequest request)
         {
-            try
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
+            var currentUserNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
+
+            if (currentUserRole == "EVOwner" && currentUserNic != nic)
+                return Forbid("You can only update your own profile");
+
+            var updatedEvOwner = await _evOwnerService.UpdateEvOwnerAsync(nic, request);
+
+            if (updatedEvOwner == null)
+                return NotFound(new { success = false, message = "EV Owner not found" });
+
+            return Ok(new
             {
-                // Validate request
-                if (!ModelState.IsValid)
+                success = true,
+                message = "EV Owner profile updated successfully",
+                data = new
                 {
-                    return BadRequest(ModelState);
+                    nic = updatedEvOwner.NIC,
+                    fullName = updatedEvOwner.FullName,
+                    email = updatedEvOwner.Email,
+                    phoneNumber = updatedEvOwner.PhoneNumber,
+                    address = updatedEvOwner.Address,
+                    vehicleNumber = updatedEvOwner.VehicleNumber,
+                    vehicleModel = updatedEvOwner.VehicleModel,
+                    isActive = updatedEvOwner.IsActive,
+                    updatedAt = updatedEvOwner.UpdatedAt
                 }
-
-                // Check authorization - EVOwner can only update their own profile
-                var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
-                var currentUserNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
-
-                if (currentUserRole == "EVOwner" && currentUserNic != nic)
-                {
-                    return Forbid("You can only update your own profile");
-                }
-
-                // Ensure NIC in URL matches NIC in request body
-                if (request.NIC != nic)
-                {
-                    return BadRequest(new
-                    {
-                        success = false,
-                        message = "NIC in URL must match NIC in request body"
-                    });
-                }
-
-                var updatedEvOwner = await _evOwnerService.UpdateEvOwnerAsync(nic, request);
-
-                if (updatedEvOwner == null)
-                {
-                    return NotFound(new
-                    {
-                        success = false,
-                        message = "EV Owner not found"
-                    });
-                }
-
-                return Ok(new
-                {
-                    success = true,
-                    message = "EV Owner profile updated successfully",
-                    data = new
-                    {
-                        nic = updatedEvOwner.NIC,
-                        fullName = updatedEvOwner.FullName,
-                        email = updatedEvOwner.Email,
-                        phoneNumber = updatedEvOwner.PhoneNumber,
-                        address = updatedEvOwner.Address,
-                        vehicleNumber = updatedEvOwner.VehicleNumber,
-                        vehicleModel = updatedEvOwner.VehicleModel,
-                        isActive = updatedEvOwner.IsActive,
-                        updatedAt = updatedEvOwner.UpdatedAt
-                    }
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Conflict(new
-                {
-                    success = false,
-                    message = ex.Message
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new
-                {
-                    success = false,
-                    message = "Internal server error during profile update",
-                    error = ex.Message
-                });
-            }
+            });
         }
+
 
         /// <summary>
         /// Deactivate EV Owner account (self-service)
@@ -313,6 +326,38 @@ namespace EVCharging.Controllers
                 });
             }
         }
+
+        /// <summary>
+/// Get all EV Owners (only NIC and FullName) for dropdown
+/// Backoffice only
+/// </summary>
+[HttpGet("dropdown")]
+[Authorize(Roles = "Backoffice")]
+public async Task<IActionResult> GetEvOwnersForDropdown()
+{
+    try
+    {
+        var evOwners = await _evOwnerService.GetEvOwnersForDropdownAsync();
+
+        return Ok(new
+        {
+            success = true,
+            message = "EV Owners (NIC & FullName) retrieved successfully",
+            count = evOwners.Count,
+            data = evOwners
+        });
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new
+        {
+            success = false,
+            message = "Internal server error while retrieving EV Owners for dropdown",
+            error = ex.Message
+        });
+    }
+}
+
 
         /// <summary>
         /// Get all EV Owners (admin only)

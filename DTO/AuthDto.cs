@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// DTO/AuthDto.cs
+// Data Transfer Objects for authentication and user management
+// Includes login requests/responses and EV Owner registration
+
+using System.ComponentModel.DataAnnotations;
 
 namespace EVCharging.DTO
 {

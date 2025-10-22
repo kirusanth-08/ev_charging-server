@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// Models/EvOwner.cs
+// Model representing an EV Owner
+// NIC is used as the unique identifier (username)
+// Includes personal and vehicle details, along with status and timestamps
+using System.ComponentModel.DataAnnotations;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace EVCharging.Models

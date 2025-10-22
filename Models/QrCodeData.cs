@@ -1,4 +1,7 @@
-﻿namespace EVCharging.Models
+﻿// Models/QrCodeData.cs
+// Model representing data encoded in a QR code for booking verification
+
+namespace EVCharging.Models
 {
     public class QrCodeData
     {

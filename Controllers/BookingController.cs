@@ -1,9 +1,12 @@
-﻿using System.Security.Claims;
+﻿// Controllers/BookingController.cs
+
+using System.Security.Claims;
 using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 
 namespace EVCharging.Controllers
 {
@@ -73,6 +76,50 @@ namespace EVCharging.Controllers
 
 
         /// <summary>
+        /// Create new booking (Backoffice only, can create on behalf of any EV Owner)
+        /// </summary>
+        [HttpPost("backoffice")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> BackOfficeCreateBooking([FromBody] BackofficeCreateBookingRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(ModelState);
+                }
+
+                var booking = await _bookingService.CreateBookingByBackofficeAsync(request);
+
+                return CreatedAtAction(
+                    nameof(GetBooking),
+                    new { bookingId = booking.BookingId },
+                    new
+                    {
+                        success = true,
+                        message = "Booking created successfully by backoffice. Waiting for approval.",
+                        data = await MapToBookingResponse(booking)
+                    }
+                );
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during booking creation",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+
+        /// <summary>
         /// Get booking details
         /// </summary>
         /// <param name="bookingId">Booking ID</param>
@@ -120,9 +167,6 @@ namespace EVCharging.Controllers
         /// <summary>
         /// Update booking (EVOwner only, 12-hour rule)
         /// </summary>
-        /// <param name="bookingId">Booking ID</param>
-        /// <param name="request">Updated booking details</param>
-        /// <returns>Updated booking</returns>
         [HttpPut("{bookingId}")]
         [Authorize(Roles = "EVOwner")]
         public async Task<IActionResult> UpdateBooking(string bookingId, [FromBody] UpdateBookingRequest request)
@@ -137,7 +181,7 @@ namespace EVCharging.Controllers
                 var evOwnerNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
                 if (string.IsNullOrEmpty(evOwnerNic))
                 {
-                    return BadRequest("EV Owner NIC not found in token");
+                    return BadRequest(new { success = false, message = "EV Owner NIC not found in token" });
                 }
 
                 var updatedBooking = await _bookingService.UpdateBookingAsync(bookingId, evOwnerNic, request);
@@ -170,11 +214,51 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Update booking (Backoffice only, bypasses ownership check but enforces 12-hour rule)
+        /// </summary>
+        [HttpPut("backoffice/{bookingId}")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> BackOfficeUpdateBooking(string bookingId, [FromBody] UpdateBookingRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(ModelState);
+                }
+
+                var updatedBooking = await _bookingService.UpdateBookingByBackofficeAsync(bookingId, request);
+
+                if (updatedBooking == null)
+                {
+                    return NotFound(new { success = false, message = "Booking not found" });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Booking updated successfully",
+                    data = await MapToBookingResponse(updatedBooking)
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during booking update",
+                    error = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
         /// Cancel booking (EVOwner only, 12-hour rule)
         /// </summary>
-        /// <param name="bookingId">Booking ID</param>
-        /// <param name="request">Cancellation reason</param>
-        /// <returns>Cancellation confirmation</returns>
         [HttpDelete("{bookingId}")]
         [Authorize(Roles = "EVOwner")]
         public async Task<IActionResult> CancelBooking(string bookingId, [FromBody] CancelBookingRequest request)
@@ -184,7 +268,7 @@ namespace EVCharging.Controllers
                 var evOwnerNic = User.FindFirst("nic")?.Value ?? User.FindFirst(ClaimTypes.Name)?.Value;
                 if (string.IsNullOrEmpty(evOwnerNic))
                 {
-                    return BadRequest("EV Owner NIC not found in token");
+                    return BadRequest(new { success = false, message = "EV Owner NIC not found in token" });
                 }
 
                 var result = await _bookingService.CancelBookingAsync(bookingId, evOwnerNic, request.Reason);
@@ -215,6 +299,42 @@ namespace EVCharging.Controllers
             }
         }
 
+        /// <summary>
+        /// Cancel booking (Backoffice only, bypasses ownership check but enforces 12-hour rule)
+        /// </summary>
+        [HttpDelete("backoffice/{bookingId}")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> BackOfficeCancelBooking(string bookingId, [FromBody] CancelBookingRequest request)
+        {
+            try
+            {
+                var result = await _bookingService.CancelBookingByBackofficeAsync(bookingId, request.Reason);
+
+                if (!result)
+                {
+                    return NotFound(new { success = false, message = "Booking not found" });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Booking cancelled successfully"
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during booking cancellation",
+                    error = ex.Message
+                });
+            }
+        }
         /// <summary>
         /// Get pending bookings for current EV Owner
         /// </summary>
@@ -584,6 +704,69 @@ namespace EVCharging.Controllers
                 {
                     success = false,
                     message = "Internal server error while retrieving booking statistics",
+                    error = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
+        /// Get all booking details (Backoffice only)
+        /// </summary>
+        /// <param name="status">Optional status filter</param>
+        /// <param name="evOwnerNic">Optional EV Owner NIC filter</param>
+        /// <param name="stationId">Optional station ID filter</param>
+        /// <returns>List of all bookings with filters</returns>
+        [HttpGet("backoffice/all")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> GetAllBookings(
+            [FromQuery] string? status = null,
+            [FromQuery] string? evOwnerNic = null,
+            [FromQuery] string? stationId = null)
+        {
+            try
+            {
+                var filter = Builders<Booking>.Filter.Empty;
+
+                // Apply status filter if provided
+                if (!string.IsNullOrEmpty(status))
+                {
+                    filter &= Builders<Booking>.Filter.Eq(b => b.Status, status);
+                }
+
+                // Apply EV Owner NIC filter if provided
+                if (!string.IsNullOrEmpty(evOwnerNic))
+                {
+                    filter &= Builders<Booking>.Filter.Eq(b => b.EvOwnerNic, evOwnerNic);
+                }
+
+                // Apply station filter if provided
+                if (!string.IsNullOrEmpty(stationId))
+                {
+                    filter &= Builders<Booking>.Filter.Eq(b => b.StationId, stationId);
+                }
+
+                var bookings = await _bookingService.GetFilteredBookingsAsync(filter);
+                var bookingResponses = new List<BookingResponse>();
+
+                foreach (var booking in bookings)
+                {
+                    bookingResponses.Add(await MapToBookingResponse(booking));
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Bookings retrieved successfully",
+                    count = bookingResponses.Count,
+                    data = bookingResponses
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error while retrieving bookings",
                     error = ex.Message
                 });
             }

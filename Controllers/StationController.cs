@@ -1,4 +1,9 @@
-﻿using System.Security.Claims;
+﻿// Controllers/StationController.cs
+// API controller for managing charging stations
+// Supports creation, updates, deactivation, and nearby searches
+// Includes station availability and statistics endpoints
+
+using System.Security.Claims;
 using EVCharging.DTO;
 using EVCharging.Models;
 using EVCharging.Services;
@@ -22,12 +27,12 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
-        /// Create new charging station (StationOperator only)
+        /// Create new charging station (Backoffice only)
         /// </summary>
         /// <param name="request">Station details</param>
         /// <returns>Created station</returns>
         [HttpPost]
-        [Authorize(Roles = "StationOperator")]
+        [Authorize(Roles = "Backoffice")]
         public async Task<IActionResult> CreateStation([FromBody] CreateStationRequest request)
         {
             try
@@ -37,11 +42,11 @@ namespace EVCharging.Controllers
                     return BadRequest(ModelState);
                 }
 
-                var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
-                if (string.IsNullOrEmpty(operatorId))
-                {
-                    return BadRequest("Operator ID not found in token");
-                }
+                // var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
+                // if (string.IsNullOrEmpty(operatorId))
+                // {
+                //     return BadRequest("Operator ID not found in token");
+                // }
 
                 var station = new ChargingStation
                 {
@@ -50,7 +55,7 @@ namespace EVCharging.Controllers
                     Location = request.Location,
                     Type = request.Type,
                     Slots = request.Slots,
-                    OperatorId = operatorId,
+                    OperatorId = request.OperatorId,
                     IsActive = true
                 };
 
@@ -214,33 +219,77 @@ namespace EVCharging.Controllers
             }
         }
 
+        [HttpPut("backoffice/{stationId}")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> UpdateStationByBackoffice(string stationId, [FromBody] UpdateStationRequest request)
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(ModelState);
+                }
+
+                // Check if station exists
+                var existingStation = await _stationService.GetStationByIdAsync(stationId);
+                if (existingStation == null)
+                {
+                    return NotFound(new { success = false, message = "Charging station not found" });
+                }
+
+                // Prepare updated station data (keep OperatorId from existing station if not passed explicitly)
+                var updatedStationData = new ChargingStation
+                {
+                    Name = request.Name,
+                    Location = request.Location,
+                    Type = request.Type,
+                    Slots = request.Slots,
+                    OperatorId = request.OperatorId ?? existingStation.OperatorId  // Backoffice may change operator if allowed
+                };
+
+                var updatedStation = await _stationService.UpdateStationAsync(stationId, updatedStationData);
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Charging station updated successfully by backoffice",
+                    data = MapToStationResponse(updatedStation!)
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error during backoffice station update",
+                    error = ex.Message
+                });
+            }
+        }
+
+      
         /// <summary>
-        /// Deactivate charging station (StationOperator only)
+        /// Deactivate charging station (Backoffice only)
         /// </summary>
         /// <param name="stationId">Station ID</param>
         /// <returns>Deactivation confirmation</returns>
-        [HttpDelete("{stationId}")]
-        [Authorize(Roles = "StationOperator")]
+        [HttpPut("{stationId}/deactivate")]
+        [Authorize(Roles = "Backoffice")]
         public async Task<IActionResult> DeactivateStation(string stationId)
         {
             try
             {
-                var operatorId = User.FindFirst(ClaimTypes.Name)?.Value;
-                if (string.IsNullOrEmpty(operatorId))
-                {
-                    return BadRequest("Operator ID not found in token");
-                }
-
-                // Check if station exists and belongs to operator
+                // Check if station exists
                 var station = await _stationService.GetStationByIdAsync(stationId);
                 if (station == null)
                 {
                     return NotFound(new { success = false, message = "Charging station not found" });
                 }
 
-                if (station.OperatorId != operatorId)
+                // Check if station is already inactive
+                if (!station.IsActive)
                 {
-                    return Forbid("You can only deactivate your own stations");
+                    return BadRequest(new { success = false, message = "Station is already deactivated" });
                 }
 
                 var result = await _stationService.DeactivateStationAsync(stationId);
@@ -270,7 +319,6 @@ namespace EVCharging.Controllers
                 });
             }
         }
-
         /// <summary>
         /// Find nearby charging stations
         /// </summary>
@@ -511,6 +559,43 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Get all station operators (for dropdown)
+        /// </summary>
+        [HttpGet("operators")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> GetAllOperators()
+        {
+            try
+            {
+                var operators = await _stationService.GetAllOperatorsAsync();
+
+                var response = operators.Select(op => new OperatorDropdownResponse
+                {
+                    OperatorId = op.OperatorId,
+                    Name = op.Name
+                }).ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Station operators retrieved successfully",
+                    count = response.Count,
+                    data = response
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error while retrieving operators",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// <summary>
         /// Get station statistics (StationOperator only)
         /// </summary>
         /// <param name="stationId">Station ID</param>
@@ -585,6 +670,8 @@ namespace EVCharging.Controllers
 
         #region Private Helper Methods
 
+
+
         /// <summary>
         /// Map ChargingStation entity to StationResponse DTO
         /// </summary>
@@ -615,6 +702,46 @@ namespace EVCharging.Controllers
         }
 
         /// <summary>
+        /// Get all stations for dropdown (ID and Name only)
+        /// </summary>
+        [HttpGet("dropdown")]
+        [Authorize(Roles = "Backoffice")]
+        public async Task<IActionResult> GetStationsForDropdown()
+        {
+            try
+            {
+                var stations = await _stationService.GetAllStationsAsync();
+
+                var response = stations
+                    .Where(s => s.IsActive) // Only get active stations
+                    .OrderBy(s => s.Name)   // Sort by name
+                    .Select(s => new StationDropdownResponse
+                    {
+                        StationId = s.StationId,
+                        Name = s.Name
+                    })
+                    .ToList();
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "Stations retrieved successfully for dropdown",
+                    count = response.Count,
+                    data = response
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal server error while retrieving stations for dropdown",
+                    error = ex.Message
+                });
+            }
+        }
+
+        /// <summary>
         /// Calculate utilization rate for a station
         /// </summary>
         /// <param name="completedBookings">Completed bookings</param>
@@ -633,5 +760,7 @@ namespace EVCharging.Controllers
 
         #endregion
     }
+
+
 
 }

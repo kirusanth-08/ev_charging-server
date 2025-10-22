@@ -1,4 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// DTO/StationDto.cs
+// Data Transfer Objects for managing charging stations
+// Includes requests and responses for station creation, updates, availability, and statistics
+
+using System.ComponentModel.DataAnnotations;
 using EVCharging.Models;
 
 namespace EVCharging.DTO
@@ -38,6 +42,9 @@ namespace EVCharging.DTO
         public string Type { get; set; } = string.Empty;
         [Required]
         public List<ChargingSlot> Slots { get; set; } = new List<ChargingSlot>();
+
+        [Required]
+        public string OperatorId { get; set; } = string.Empty;
     }
 
     public class UpdateStationRequest
@@ -51,6 +58,7 @@ namespace EVCharging.DTO
         public string Type { get; set; } = string.Empty;
         [Required]
         public List<ChargingSlot> Slots { get; set; } = new List<ChargingSlot>();
+        public string? OperatorId { get; set; }
     }
 
     public class UpdateSlotAvailabilityRequest
@@ -103,5 +111,17 @@ namespace EVCharging.DTO
         public double AverageSessionDuration { get; set; }
         public double AverageEnergyPerSession { get; set; }
         public double UtilizationRate { get; set; }
+    }
+
+    public class OperatorDropdownResponse
+    {
+        public string OperatorId { get; set; } = string.Empty; // NIC
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class StationDropdownResponse
+    {
+        public string StationId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
     }
 }
